@@ -1,5 +1,5 @@
 -- ============================================================
---  TreeGame 全自动手机端脚本 v5.3 - Velvet UI
+--  TreeGame 全自动手机端脚本 v5.4 - Velvet UI
 --  Auto Farm | Auto Rebirth | Auto Equip | Mobile GUI
 --  基于 RemoteSpy 抓包分析制作
 --  Remotes: VfxBurst, ClickHeat, StateSync, OvenFarmTick
@@ -273,7 +273,7 @@ end
 -- ==================== Velvet UI 构建 ====================
 local Window = Velvet:CreateWindow({
     Title = "TreeGame Farm",
-    SubTitle = "v5.0 · RemoteSpy",
+    SubTitle = "v5.4 · RemoteSpy",
     ToggleKey = Enum.KeyCode.RightShift,
 })
 
@@ -344,8 +344,11 @@ FeatureSection:AddToggle("AutoRebirth", {
     Default = true,
     Callback = function(v)
         CONFIG.AutoRebirth = v
-        if v and GameState.IsRunning then
+        if v then
             enableAutoRebirth()
+        else
+            local autoRb = getRemoteSafe("SetAutoRebirth")
+            if autoRb then pcall(function() autoRb:FireServer(false) end) end
         end
     end,
 })
@@ -371,7 +374,7 @@ local InfoTab = Window:AddTab("信息", "info")
 local InfoSection = InfoTab:AddSection("关于脚本")
 
 InfoSection:AddParagraph({
-    Title = "TreeGame AutoFarm v5.3",
+    Title = "TreeGame AutoFarm v5.4",
     Content = "基于 RemoteSpy 抓包分析制作。\n\n" ..
         "已验证 Remote (来自日志):\n" ..
         "  • ClickHeat → FireServer() 无参数\n" ..
@@ -410,13 +413,13 @@ end)
 -- ==================== 启动通知 ====================
 Velvet:Notify({
     Title = "TreeGame AutoFarm",
-    Content = "v5.3 已加载！按 RightShift 打开面板",
+    Content = "v5.4 已加载！按 RightShift 打开面板",
     Duration = 5,
     Type = "success",
 })
 
 print("========================================")
-print(" TreeGame AutoFarm v5.3 - Velvet UI")
+print(" TreeGame AutoFarm v5.4 - Velvet UI")
 print(" RemoteSpy 验证版 (SetAutoRebirth)")
 print(" Outgoing: ClickHeat, RebirthRequest, SetAutoRebirth")
 print(" Incoming: StateSync, VfxBurst, OvenFarmTick")

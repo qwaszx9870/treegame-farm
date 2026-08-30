@@ -78,32 +78,13 @@ local GameState = {
     ClicksPerSecond = 0,
 }
 
--- ==================== 配置 ====================
+-- 配置
 local CONFIG = {
-    ClickSpeed = 1,        -- 点击速度倍率 (1-10)
+    ClickSpeed = 3,        -- 点击速度倍率 (1-10)
     RebirthDelay = 2,      -- 重生后等待时间(秒)
     AutoRebirth = true,
-    AutoEquip = true,
     AutoWorld = true,
     AntiAFK = true,
-    GUIScale = 1.5,
-    MobileMode = true,
-}
-
--- 物品数据
-local Peppers = {
-    ["Bell Pepper"] = { tier = 1, multiplier = 1 },
-    ["Poblano Pepper"] = { tier = 2, multiplier = 1.5 },
-    ["Pimiento Pepper"] = { tier = 3, multiplier = 2 },
-    ["Jalapeno Pepper"] = { tier = 4, multiplier = 3 },
-    ["Serrano Pepper"] = { tier = 5, multiplier = 5 },
-    ["Cayenne Pepper"] = { tier = 6, multiplier = 8 },
-    ["Thai Chili"] = { tier = 7, multiplier = 13 },
-    ["Habanero Pepper"] = { tier = 8, multiplier = 21 },
-    ["Scotch Bonnet"] = { tier = 9, multiplier = 34 },
-    ["Ghost Pepper"] = { tier = 10, multiplier = 55 },
-    ["Carolina Reaper"] = { tier = 11, multiplier = 89 },
-    ["Dragon's Breath"] = { tier = 12, multiplier = 144 },
 }
 
 -- ==================== 状态同步监听 ====================
@@ -151,7 +132,13 @@ local function formatTime(seconds)
 end
 
 -- ==================== 核心功能 ====================
+-- 已验证的 Remote (来自 RemoteSpy 抓包):
+--   ClickHeat      → FireServer()              无参数
+--   RebirthRequest → FireServer()              无参数
+--   WorldTeleport  → FireServer(worldNumber)   参数: 世界编号(1-4)
+
 local function fireClick()
+    if not Remotes.ClickHeat then return end
     pcall(function()
         Remotes.ClickHeat:FireServer()
     end)
@@ -161,45 +148,13 @@ end
 local function autoRebirth()
     if not CONFIG.AutoRebirth then return end
     if GameState.Level >= GameState.MaxLevel then
-        local rebirthRemote = ReplicatedStorage:FindFirstChild("TreeGame")
-        if rebirthRemote then
-            rebirthRemote = rebirthRemote:FindFirstChild("Remotes")
-            if rebirthRemote then
-                rebirthRemote = rebirthRemote:FindFirstChild("Rebirth")
-                if rebirthRemote then
-                    pcall(function() rebirthRemote:FireServer() end)
-                    GameState.TotalRebirths = GameState.TotalRebirths + 1
-                    Velvet:Notify({ Title = "自动重生", Content = "已触发重生！", Duration = 2, Type = "success" })
-                end
-            end
+        local rebirth = getRemoteSafe("RebirthRequest")
+        if rebirth then
+            pcall(function() rebirth:FireServer() end)
+            GameState.TotalRebirths = GameState.TotalRebirths + 1
+            Velvet:Notify({ Title = "自动重生", Content = "已触发重生！", Duration = 2, Type = "success" })
         end
         task.wait(CONFIG.RebirthDelay)
-    end
-end
-
-local function autoEquipBestPepper()
-    if not CONFIG.AutoEquip then return end
-    local bestPepper, bestTier = nil, 0
-    for pepperName, owned in pairs(GameState.OwnedPeppers) do
-        if owned and Peppers[pepperName] then
-            if Peppers[pepperName].tier > bestTier then
-                bestTier = Peppers[pepperName].tier
-                bestPepper = pepperName
-            end
-        end
-    end
-    if bestPepper and bestPepper ~= GameState.EquippedPepper then
-        local equipRemote = ReplicatedStorage:FindFirstChild("TreeGame")
-        if equipRemote then
-            equipRemote = equipRemote:FindFirstChild("Remotes")
-            if equipRemote then
-                equipRemote = equipRemote:FindFirstChild("EquipPepper")
-                if equipRemote then
-                    pcall(function() equipRemote:FireServer(bestPepper) end)
-                    Velvet:Notify({ Title = "自动装备", Content = "已装备 " .. bestPepper, Duration = 2, Type = "info" })
-                end
-            end
-        end
     end
 end
 
@@ -214,44 +169,10 @@ local function autoSwitchWorld()
         targetWorld = 2
     end
     if targetWorld ~= GameState.CurrentWorld then
-        local worldRemote = ReplicatedStorage:FindFirstChild("TreeGame")
+        local worldRemote = getRemoteSafe("WorldTeleport")
         if worldRemote then
-            worldRemote = worldRemote:FindFirstChild("Remotes")
-            if worldRemote then
-                local switchRemote = worldRemote:FindFirstChild("SwitchWorld") or worldRemote:FindFirstChild("JoinWorld")
-                if switchRemote then
-                    pcall(function() switchRemote:FireServer(targetWorld) end)
-                    Velvet:Notify({ Title = "自动切换世界", Content = "已切换至 World " .. targetWorld, Duration = 2, Type = "info" })
-                end
-            end
-        end
-    end
-end
-
-local function autoClaimDaily()
-    local dailyRemote = ReplicatedStorage:FindFirstChild("TreeGame")
-    if dailyRemote then
-        dailyRemote = dailyRemote:FindFirstChild("Remotes")
-        if dailyRemote then
-            local claimRemote = dailyRemote:FindFirstChild("ClaimDaily") or dailyRemote:FindFirstChild("DailyReward")
-            if claimRemote then pcall(function() claimRemote:FireServer() end) end
-        end
-    end
-end
-
-local function autoClaimEventGift()
-    if GameState.EventGiftClaimedForEventId ~= "" then return end
-    local eventRemote = ReplicatedStorage:FindFirstChild("TreeGame")
-    if eventRemote then
-        eventRemote = eventRemote:FindFirstChild("Remotes")
-        if eventRemote then
-            local claimRemote = eventRemote:FindFirstChild("ClaimEventGift") or eventRemote:FindFirstChild("EventGift")
-            if claimRemote then
-                local ok, err = pcall(function() claimRemote:FireServer() end)
-                if ok then
-                    GameState.EventGiftClaimedForEventId = "claimed"
-                end
-            end
+            pcall(function() worldRemote:FireServer(targetWorld) end)
+            Velvet:Notify({ Title = "自动切换世界", Content = "已切换至 World " .. targetWorld, Duration = 2, Type = "info" })
         end
     end
 end
@@ -260,13 +181,11 @@ local function antiAFK()
     if not CONFIG.AntiAFK then return end
     task.spawn(function()
         while GameState.IsRunning and CONFIG.AntiAFK do
-            -- 移动端防AFK：通过更新角色状态防止被踢
             pcall(function()
                 local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid")
                 if humanoid then
                     humanoid.AutoRotate = (humanoid.AutoRotate ~= true)
                 end
-                -- 备用：发送空点击保持活跃
                 if Remotes.ClickHeat then
                     Remotes.ClickHeat:FireServer()
                 end
@@ -282,10 +201,8 @@ local function mainLoop()
     GameState.StartTime = os.clock()
 
     local clickCount = 0
-    local lastDailyClaim = os.clock()
+    local lastWorldCheck = os.clock()
 
-    autoClaimDaily()
-    autoClaimEventGift()
     antiAFK()
 
     Velvet:Notify({ Title = "启动", Content = "脚本已启动！疯狂连点中...", Duration = 3, Type = "success" })
@@ -293,7 +210,7 @@ local function mainLoop()
     while GameState.IsRunning do
         local now = os.clock()
 
-        -- 高速连点 (根据速度倍率调整)
+        -- 高速连点
         local burstSize = CONFIG.ClickSpeed * 10
         for i = 1, burstSize do
             fireClick()
@@ -313,21 +230,10 @@ local function mainLoop()
             end
         end
 
-        -- 每 200 次检查装备
-        if clickCount % 200 == 0 then
-            autoEquipBestPepper()
-        end
-
-        -- 每 500 次检查世界切换
-        if clickCount % 500 == 0 then
+        -- 每 5 秒检查世界切换
+        if now - lastWorldCheck > 5 then
             autoSwitchWorld()
-        end
-
-        -- 每 30 秒领取每日奖励
-        if now - lastDailyClaim > 30 then
-            autoClaimDaily()
-            autoClaimEventGift()
-            lastDailyClaim = now
+            lastWorldCheck = now
         end
 
         -- 延迟控制
@@ -409,19 +315,13 @@ local FeatureTab = Window:AddTab("功能", "sliders")
 local FeatureSection = FeatureTab:AddSection("自动化功能")
 
 FeatureSection:AddToggle("AutoRebirth", {
-    Text = "自动重生",
+    Text = "自动重生 (RebirthRequest)",
     Default = true,
     Callback = function(v) CONFIG.AutoRebirth = v end,
 })
 
-FeatureSection:AddToggle("AutoEquip", {
-    Text = "自动装备最佳辣椒",
-    Default = true,
-    Callback = function(v) CONFIG.AutoEquip = v end,
-})
-
 FeatureSection:AddToggle("AutoWorld", {
-    Text = "自动切换世界",
+    Text = "自动切换世界 (WorldTeleport)",
     Default = true,
     Callback = function(v) CONFIG.AutoWorld = v end,
 })
@@ -434,30 +334,21 @@ FeatureSection:AddToggle("AntiAFK", {
 
 FeatureSection:AddDivider()
 
--- 手动触发按钮
 FeatureSection:AddButton({
     Text = "手动重生",
     Callback = function()
-        local rebirthRemote = ReplicatedStorage:FindFirstChild("TreeGame")
-        if rebirthRemote then
-            rebirthRemote = rebirthRemote:FindFirstChild("Remotes")
-            if rebirthRemote then
-                rebirthRemote = rebirthRemote:FindFirstChild("Rebirth")
-                if rebirthRemote then
-                    pcall(function() rebirthRemote:FireServer() end)
-                    Velvet:Notify({ Title = "手动重生", Content = "已触发重生！", Duration = 2, Type = "success" })
-                end
-            end
+        local rebirth = getRemoteSafe("RebirthRequest")
+        if rebirth then
+            pcall(function() rebirth:FireServer() end)
+            Velvet:Notify({ Title = "手动重生", Content = "已触发重生！", Duration = 2, Type = "success" })
         end
     end,
 })
 
 FeatureSection:AddButton({
-    Text = "领取每日奖励",
+    Text = "手动切换世界",
     Callback = function()
-        autoClaimDaily()
-        autoClaimEventGift()
-        Velvet:Notify({ Title = "领取奖励", Content = "已尝试领取每日奖励", Duration = 2, Type = "info" })
+        autoSwitchWorld()
     end,
 })
 
@@ -467,12 +358,15 @@ local InfoTab = Window:AddTab("信息", "info")
 local InfoSection = InfoTab:AddSection("关于脚本")
 
 InfoSection:AddParagraph({
-    Title = "TreeGame AutoFarm v5.0",
+    Title = "TreeGame AutoFarm v5.1",
     Content = "基于 RemoteSpy 抓包分析制作的 TreeGame 全自动脚本。\n\n" ..
-        "Remotes 分析:\n" ..
-        "  • ClickHeat - 客户端→服务器 (点击)\n" ..
-        "  • VfxBurst - 服务器→客户端 (特效)\n" ..
-        "  • StateSync - 服务器→客户端 (状态同步)\n\n" ..
+        "已验证 Remote (来自日志):\n" ..
+        "  • ClickHeat → FireServer() 无参数\n" ..
+        "  • RebirthRequest → FireServer() 无参数\n" ..
+        "  • WorldTeleport → FireServer(world) 参数:世界编号\n\n" ..
+        "状态同步:\n" ..
+        "  • StateSync (Incoming) → 完整游戏状态\n" ..
+        "  • VfxBurst (Incoming) → 特效触发\n\n" ..
         "UI: Velvet Library\n" ..
         "按 RightShift 打开/关闭界面",
 })
@@ -510,21 +404,19 @@ Velvet:Notify({
 })
 
 print("========================================")
-print(" TreeGame AutoFarm v5.0 - Velvet UI")
-print(" RemoteSpy Log Analysis Script")
-print(" Remotes: ClickHeat, VfxBurst, StateSync")
-print(" UI: Velvet Library (DexCodeSX)")
+print(" TreeGame AutoFarm v5.1 - Velvet UI")
+print(" RemoteSpy 验证版 (仅已验证 Remote)")
+print(" Outgoing: ClickHeat, RebirthRequest, WorldTeleport")
+print(" Incoming: StateSync, VfxBurst, WorldTeleportFx")
 print("========================================")
 print(" 功能列表:")
 print("  ✅ 自动点击 (ClickHeat)")
-print("  ✅ 自动重生 (Level 20)")
-print("  ✅ 自动装备最佳辣椒")
-print("  ✅ 自动切换世界")
-print("  ✅ 自动领取每日奖励")
+print("  ✅ 自动重生 (RebirthRequest)")
+print("  ✅ 自动切换世界 (WorldTeleport)")
 print("  ✅ 防AFK踢出")
-print("  ✅ Velvet UI 精美界面")
 print("  ✅ 点击速度滑块 (1x-10x)")
-print("  ✅ 功能开关独立控制")
-print("  ✅ 实时状态面板")
-print("  ✅ 按 RightShift 隐藏/显示")
+print("  ✅ Velvet UI 精美界面")
+print("========================================")
+print(" 注意: 装备/领奖 Remote 未在日志中出现")
+print("       如需这些功能请抓对应操作的数据")
 print("========================================")

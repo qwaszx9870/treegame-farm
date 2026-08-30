@@ -1,8 +1,8 @@
 -- ============================================================
---  TreeGame 全自动手机端脚本 v5.0 - Velvet UI
+--  TreeGame 全自动手机端脚本 v5.3 - Velvet UI
 --  Auto Farm | Auto Rebirth | Auto Equip | Mobile GUI
 --  基于 RemoteSpy 抓包分析制作
---  Remotes: VfxBurst, ClickHeat, StateSync
+--  Remotes: VfxBurst, ClickHeat, StateSync, OvenFarmTick
 --  UI: Velvet Library (github.com/DexCodeSX/Velvet)
 -- ============================================================
 
@@ -31,6 +31,7 @@ local Remotes = {
     ClickHeat = getRemoteSafe("ClickHeat"),
     VfxBurst = getRemoteSafe("VfxBurst"),
     StateSync = getRemoteSafe("StateSync"),
+    OvenFarmTick = getRemoteSafe("OvenFarmTick"),
 }
 
 -- ==================== 状态管理 ====================
@@ -56,6 +57,7 @@ local GameState = {
     EquippedAura = "",
     OwnedPeppers = {},
     OwnedOvens = {},
+    OvenItem = "",
     Auras = {},
     Trails = {},
     Passes = {},
@@ -86,13 +88,55 @@ local CONFIG = {
 }
 
 -- ==================== 状态同步监听 ====================
+-- 抓包日志里 StateSync 返回的是小写驼峰字段名，需映射到 GameState 的大写键
+local StateFieldMap = {
+    level = "Level",
+    maxLevel = "MaxLevel",
+    heat = "Heat",
+    rebirths = "Rebirths",
+    rebirthMultiplier = "RebirthMultiplier",
+    heatMultiplier = "HeatMultiplier",
+    powerMultiplier = "PowerMultiplier",
+    auraMultiplier = "AuraMultiplier",
+    world2Unlocked = "World2Unlocked",
+    world3Unlocked = "World3Unlocked",
+    world4Unlocked = "World4Unlocked",
+    axeTier = "AxeTier",
+    axeSlots = "AxeSlots",
+    heatPerClick = "HeatPerClick",
+    equippedPepper = "EquippedPepper",
+    equippedTrail = "EquippedTrail",
+    equippedAura = "EquippedAura",
+    ownedOvens = "OwnedOvens",
+    auras = "Auras",
+    trails = "Trails",
+    passes = "Passes",
+    xp = "Xp",
+    gained = "Gained",
+    gainedSource = "GainedSource",
+    leveled = "Leveled",
+    autoRebirth = "AutoRebirth",
+    tutorialStep = "TutorialStep",
+    starterPackPurchased = "StarterPackPurchased",
+    eventGiftClaimedForEventId = "EventGiftClaimedForEventId",
+    groupReward = "GroupReward",
+    wins = "Wins",
+    settings = "Settings",
+}
+
 local function onStateSync(...)
     local args = { ... }
     if #args > 0 and type(args[1]) == "table" then
         local data = args[1]
         for k, v in pairs(data) do
-            if GameState[k] ~= nil then
-                GameState[k] = v
+            local mapped = StateFieldMap[k]
+            if mapped then
+                GameState[mapped] = v
+            else
+                -- 兜底：直接同名覆盖（兼容未来新增的大写键字段）
+                if GameState[k] ~= nil then
+                    GameState[k] = v
+                end
             end
         end
     end
@@ -106,6 +150,16 @@ if Remotes.VfxBurst then
     Remotes.VfxBurst.OnClientEvent:Connect(function(player, action, ...)
         if action == "LevelUp" then
             GameState.Leveled = true
+        elseif action == "Rebirth" then
+            -- 重生时刷新显式状态（SetAutoRebirth 接管后 StateSync 会随后同步）
+            GameState.Leveled = false
+        end
+    end)
+end
+if Remotes.OvenFarmTick then
+    Remotes.OvenFarmTick.OnClientEvent:Connect(function(itemName)
+        if type(itemName) == "string" then
+            GameState.OvenItem = itemName
         end
     end)
 end
@@ -317,7 +371,7 @@ local InfoTab = Window:AddTab("信息", "info")
 local InfoSection = InfoTab:AddSection("关于脚本")
 
 InfoSection:AddParagraph({
-    Title = "TreeGame AutoFarm v5.2",
+    Title = "TreeGame AutoFarm v5.3",
     Content = "基于 RemoteSpy 抓包分析制作。\n\n" ..
         "已验证 Remote (来自日志):\n" ..
         "  • ClickHeat → FireServer() 无参数\n" ..
@@ -356,16 +410,16 @@ end)
 -- ==================== 启动通知 ====================
 Velvet:Notify({
     Title = "TreeGame AutoFarm",
-    Content = "v5.0 已加载！按 RightShift 打开面板",
+    Content = "v5.3 已加载！按 RightShift 打开面板",
     Duration = 5,
     Type = "success",
 })
 
 print("========================================")
-print(" TreeGame AutoFarm v5.2 - Velvet UI")
+print(" TreeGame AutoFarm v5.3 - Velvet UI")
 print(" RemoteSpy 验证版 (SetAutoRebirth)")
 print(" Outgoing: ClickHeat, RebirthRequest, SetAutoRebirth")
-print(" Incoming: StateSync, VfxBurst")
+print(" Incoming: StateSync, VfxBurst, OvenFarmTick")
 print("========================================")
 print(" 功能列表:")
 print("  ✅ 自动点击 (ClickHeat)")

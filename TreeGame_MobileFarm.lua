@@ -309,7 +309,7 @@ local function calculateStats()
     end
 end
 
--- ==================== 炫酷手机端 GUI v3.0 ====================
+-- ==================== 炫酷横向手机端 GUI v4.0 ====================
 -- 颜色主题
 local Theme = {
     Bg = Color3.fromRGB(10, 12, 20),
@@ -323,11 +323,25 @@ local Theme = {
     Danger = Color3.fromRGB(255, 70, 90),
     Success = Color3.fromRGB(0, 210, 100),
     Border = Color3.fromRGB(40, 42, 60),
-    Glow1 = Color3.fromRGB(0, 210, 140),
-    Glow2 = Color3.fromRGB(80, 160, 255),
 }
 
--- 辅助函数：创建渐变背景
+-- 辅助函数
+local function addCorner(parent, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius)
+    c.Parent = parent
+    return c
+end
+
+local function addStroke(parent, color, thickness, transparency)
+    local s = Instance.new("UIStroke")
+    s.Color = color or Theme.Border
+    s.Thickness = thickness or 1.5
+    s.Transparency = transparency or 0.5
+    s.Parent = parent
+    return s
+end
+
 local function createGradient(parent, color1, color2, vertical)
     local grad = Instance.new("UIGradient")
     grad.Color = ColorSequence.new({
@@ -339,65 +353,10 @@ local function createGradient(parent, color1, color2, vertical)
     return grad
 end
 
--- 辅助函数：创建圆角
-local function addCorner(parent, radius)
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, radius)
-    c.Parent = parent
-    return c
-end
-
--- 辅助函数：创建阴影描边
-local function addStroke(parent, color, thickness, transparency)
-    local s = Instance.new("UIStroke")
-    s.Color = color or Theme.Border
-    s.Thickness = thickness or 1.5
-    s.Transparency = transparency or 0.5
-    s.Parent = parent
-    return s
-end
-
--- 辅助函数：创建发光描边
-local function addGlowStroke(parent, color, thickness)
-    return addStroke(parent, color, thickness, 0.3)
-end
-
--- 辅助函数：脉冲动画
-local function pulseTween(obj, prop, target, duration)
-    local t = TweenService:Create(obj, TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {[prop] = target})
-    t:Play()
-    return t
-end
-
--- 辅助函数：创建粒子背景点
-local function createParticleDot(parent, posX, posY, size, color, delay)
-    local dot = Instance.new("Frame")
-    dot.Size = UDim2.new(0, size, 0, size)
-    dot.Position = UDim2.new(0, posX, 0, posY)
-    dot.BackgroundColor3 = color
-    dot.BackgroundTransparency = 0.7
-    dot.BorderSizePixel = 0
-    dot.Parent = parent
-    addCorner(dot, size / 2)
-    
-    task.spawn(function()
-        wait(delay or 0)
-        while dot and dot.Parent do
-            local t = TweenService:Create(dot, TweenInfo.new(math.random(20, 40) / 10, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true), {
-                BackgroundTransparency = 0.9,
-                Position = UDim2.new(0, posX + math.random(-20, 20), 0, posY + math.random(-15, 15)),
-            })
-            t:Play()
-            t.Completed:Wait()
-        end
-    end)
-    return dot
-end
-
 -- ==================== 主 GUI 创建 ====================
 local function createMobileGUI()
     local scale = CONFIG.GUIScale
-    local W, H = 300 * scale, 440 * scale
+    local panelH = 110 * scale  -- 横向面板高度
     
     -- ScreenGui
     local screenGui = Instance.new("ScreenGui")
@@ -407,488 +366,442 @@ local function createMobileGUI()
     screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     screenGui.IgnoreGuiInset = true
     
-    -- ========== 主容器 ==========
-    local mainFrame = Instance.new("Frame")
-    mainFrame.Name = "MainFrame"
-    mainFrame.Size = UDim2.new(0, W, 0, H)
-    mainFrame.Position = UDim2.new(1, -(W + 10), 0.5, -(H / 2))
-    mainFrame.BackgroundColor3 = Theme.Bg
-    mainFrame.BackgroundTransparency = 0.05
-    mainFrame.BorderSizePixel = 0
-    mainFrame.Active = true
-    mainFrame.Draggable = true
-    mainFrame.ClipsDescendants = true
-    mainFrame.Parent = screenGui
-    
-    addCorner(mainFrame, 16)
-    addStroke(mainFrame, Theme.Border, 1, 0.4)
-    
-    -- 顶部渐变装饰条
-    local topGlow = Instance.new("Frame")
-    topGlow.Size = UDim2.new(1, 0, 0, 3)
-    topGlow.BackgroundColor3 = Theme.Accent
-    topGlow.BorderSizePixel = 0
-    topGlow.Parent = mainFrame
-    
-    createGradient(topGlow, Theme.Accent, Theme.Accent2, false)
-    addCorner(topGlow, 2)
-    
-    -- 粒子背景
-    createParticleDot(mainFrame, 20, 80, 4, Theme.Accent, 0)
-    createParticleDot(mainFrame, 250, 120, 3, Theme.Accent2, 0.5)
-    createParticleDot(mainFrame, 50, 200, 5, Theme.Accent3, 1)
-    createParticleDot(mainFrame, 220, 300, 3, Theme.Accent, 1.5)
-    createParticleDot(mainFrame, 100, 350, 4, Theme.Accent2, 2)
-    createParticleDot(mainFrame, 270, 400, 3, Theme.Gold, 2.5)
-    
-    -- ========== 标题栏 ==========
-    local titleBar = Instance.new("Frame")
-    titleBar.Size = UDim2.new(1, 0, 0, 44 * scale)
-    titleBar.BackgroundColor3 = Theme.BgCard
-    titleBar.BackgroundTransparency = 0.15
-    titleBar.BorderSizePixel = 0
-    titleBar.Parent = mainFrame
-    addCorner(titleBar, 16)
-    
-    -- 标题栏底部发光线
-    local titleLine = Instance.new("Frame")
-    titleLine.Size = UDim2.new(1, 0, 0, 1)
-    titleLine.Position = UDim2.new(0, 0, 1, 0)
-    titleLine.BackgroundColor3 = Theme.Accent
-    titleLine.BorderSizePixel = 0
-    titleLine.Parent = titleBar
-    createGradient(titleLine, Theme.Accent, Theme.Accent2, false)
-    
-    -- Logo图标
-    local logo = Instance.new("TextLabel")
-    logo.Size = UDim2.new(0, 28, 0, 28)
-    logo.Position = UDim2.new(0, 12, 0.5, -14)
-    logo.BackgroundTransparency = 1
-    logo.Text = "⚡"
-    logo.TextSize = 18
-    logo.Parent = titleBar
-    
-    -- 标题
-    local title = Instance.new("TextLabel")
-    title.Size = UDim2.new(1, -100, 1, 0)
-    title.Position = UDim2.new(0, 44, 0, 0)
-    title.BackgroundTransparency = 1
-    title.Text = "TreeGame Farm"
-    title.TextColor3 = Theme.Text
-    title.TextSize = 15 * scale
-    title.Font = Enum.Font.GothamBold
-    title.TextXAlignment = Enum.TextXAlignment.Left
-    title.Parent = titleBar
-    
-    -- 状态指示灯
-    local statusDot = Instance.new("Frame")
-    statusDot.Name = "StatusDot"
-    statusDot.Size = UDim2.new(0, 8, 0, 8)
-    statusDot.Position = UDim2.new(1, -72, 0.5, -4)
-    statusDot.BackgroundColor3 = Theme.Success
-    statusDot.BorderSizePixel = 0
-    statusDot.Parent = titleBar
-    addCorner(statusDot, 4)
-    
-    -- 状态文字
-    local statusText = Instance.new("TextLabel")
-    statusText.Name = "StatusText"
-    statusText.Size = UDim2.new(0, 40, 1, 0)
-    statusText.Position = UDim2.new(1, -58, 0, 0)
-    statusText.BackgroundTransparency = 1
-    statusText.Text = "IDLE"
-    statusText.TextColor3 = Theme.TextDim
-    statusText.TextSize = 9 * scale
-    statusText.Font = Enum.Font.GothamBold
-    statusText.TextXAlignment = Enum.TextXAlignment.Left
-    statusText.Parent = titleBar
-    
-    -- ========== 内容区 (可滚动) ==========
-    local contentFrame = Instance.new("ScrollingFrame")
-    contentFrame.Name = "ContentFrame"
-    contentFrame.Size = UDim2.new(1, -8, 1, -(100 * scale))
-    contentFrame.Position = UDim2.new(0, 4, 0, 50 * scale)
-    contentFrame.BackgroundTransparency = 1
-    contentFrame.BorderSizePixel = 0
-    contentFrame.ScrollBarThickness = 3
-    contentFrame.ScrollBarImageColor3 = Theme.Accent
-    contentFrame.ScrollingDirection = Enum.ScrollingDirection.Y
-    contentFrame.CanvasSize = UDim2.new(0, 0, 0, 380 * scale)
-    contentFrame.Parent = mainFrame
-    
-    -- 内容内部容器
-    local contentInner = Instance.new("Frame")
-    contentInner.Size = UDim2.new(1, 0, 0, 380 * scale)
-    contentInner.BackgroundTransparency = 1
-    contentInner.Parent = contentFrame
-    
-    -- ========== 卡片组件创建函数 ==========
-    local function createCard(parent, name, posY, height)
-        local card = Instance.new("Frame")
-        card.Name = name
-        card.Size = UDim2.new(1, -16, 0, height)
-        card.Position = UDim2.new(0, 8, 0, posY)
-        card.BackgroundColor3 = Theme.BgCard
-        card.BackgroundTransparency = 0.2
-        card.BorderSizePixel = 0
-        card.Parent = parent
-        addCorner(card, 10)
-        addStroke(card, Theme.Border, 1, 0.5)
-        return card
-    end
-    
-    -- ========== 卡片1: 核心数据 ==========
-    local statCard = createCard(contentInner, "StatCard", 4, 155 * scale)
-    
-    local statCardTitle = Instance.new("TextLabel")
-    statCardTitle.Size = UDim2.new(1, -20, 0, 18)
-    statCardTitle.Position = UDim2.new(0, 10, 0, 6)
-    statCardTitle.BackgroundTransparency = 1
-    statCardTitle.Text = "📊 核心数据"
-    statCardTitle.TextColor3 = Theme.TextDim
-    statCardTitle.TextSize = 11 * scale
-    statCardTitle.Font = Enum.Font.GothamBold
-    statCardTitle.TextXAlignment = Enum.TextXAlignment.Left
-    statCardTitle.Parent = statCard
-    
-    -- 2x2 数据网格
-    local statGridItems = {
-        {name = "Level", icon = "⭐", text = "Lv. 0 / 20", posX = 0, posY = 28, color = Theme.Gold},
-        {name = "Heat", icon = "🔥", text = "0", posX = 0.5, posY = 28, color = Theme.Accent3},
-        {name = "Rebirths", icon = "🔄", text = "0 (x1.0)", posX = 0, posY = 72, color = Theme.Accent2},
-        {name = "CPS", icon = "⚡", text = "0/s", posX = 0.5, posY = 72, color = Theme.Accent},
-        {name = "World", icon = "🌍", text = "World 1", posX = 0, posY = 116, color = Theme.Gold},
-        {name = "Clicks", icon = "👆", text = "0", posX = 0.5, posY = 116, color = Theme.Text},
-    }
-    
-    local statWidgets = {}
-    for _, item in ipairs(statGridItems) do
-        local widget = Instance.new("Frame")
-        widget.Size = UDim2.new(0.5, -14, 0, 38 * scale)
-        widget.Position = UDim2.new(item.posX, 8, 0, item.posY)
-        widget.BackgroundColor3 = Theme.Bg
-        widget.BackgroundTransparency = 0.3
-        widget.BorderSizePixel = 0
-        widget.Parent = statCard
-        addCorner(widget, 8)
-        
-        local iconLabel = Instance.new("TextLabel")
-        iconLabel.Size = UDim2.new(0, 20, 0, 20)
-        iconLabel.Position = UDim2.new(0, 6, 0.5, -10)
-        iconLabel.BackgroundTransparency = 1
-        iconLabel.Text = item.icon
-        iconLabel.TextSize = 12
-        iconLabel.Parent = widget
-        
-        local valueLabel = Instance.new("TextLabel")
-        valueLabel.Name = item.name
-        valueLabel.Size = UDim2.new(1, -30, 1, 0)
-        valueLabel.Position = UDim2.new(0, 26, 0, 0)
-        valueLabel.BackgroundTransparency = 1
-        valueLabel.Text = item.text
-        valueLabel.TextColor3 = item.color
-        valueLabel.TextSize = 11 * scale
-        valueLabel.Font = Enum.Font.GothamBold
-        valueLabel.TextXAlignment = Enum.TextXAlignment.Left
-        valueLabel.Parent = widget
-        
-        statWidgets[item.name] = valueLabel
-    end
-    
-    -- ========== 卡片2: 进度条 ==========
-    local progressCard = createCard(contentInner, "ProgressCard", 165, 56 * scale)
-    
-    local progressTitle = Instance.new("TextLabel")
-    progressTitle.Size = UDim2.new(1, -20, 0, 16)
-    progressTitle.Position = UDim2.new(0, 10, 0, 4)
-    progressTitle.BackgroundTransparency = 1
-    progressTitle.Text = "📈 经验进度"
-    progressTitle.TextColor3 = Theme.TextDim
-    progressTitle.TextSize = 11 * scale
-    progressTitle.Font = Enum.Font.GothamBold
-    progressTitle.TextXAlignment = Enum.TextXAlignment.Left
-    progressTitle.Parent = progressCard
-    
-    -- 进度条背景
-    local progressBg = Instance.new("Frame")
-    progressBg.Name = "ProgressBg"
-    progressBg.Size = UDim2.new(1, -20, 0, 18 * scale)
-    progressBg.Position = UDim2.new(0, 10, 0, 26)
-    progressBg.BackgroundColor3 = Theme.Bg
-    progressBg.BackgroundTransparency = 0.1
-    progressBg.BorderSizePixel = 0
-    progressBg.Parent = progressCard
-    addCorner(progressBg, 9)
-    
-    -- 进度条前景
-    local progressBar = Instance.new("Frame")
-    progressBar.Name = "ProgressBar"
-    progressBar.Size = UDim2.new(0, 0, 1, 0)
-    progressBar.BackgroundColor3 = Theme.Accent
-    progressBar.BorderSizePixel = 0
-    progressBar.Parent = progressBg
-    addCorner(progressBar, 9)
-    
-    createGradient(progressBar, Theme.Accent, Theme.Accent2, false)
-    
-    -- 进度条发光
-    local progressGlow = Instance.new("Frame")
-    progressGlow.Size = UDim2.new(1, 0, 0.5, 0)
-    progressGlow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    progressGlow.BackgroundTransparency = 0.6
-    progressGlow.BorderSizePixel = 0
-    progressGlow.Parent = progressBar
-    
-    -- 进度文字
-    local progressLabel = Instance.new("TextLabel")
-    progressLabel.Name = "ProgressLabel"
-    progressLabel.Size = UDim2.new(1, 0, 1, 0)
-    progressLabel.BackgroundTransparency = 1
-    progressLabel.Text = "0 / 150"
-    progressLabel.TextColor3 = Theme.Text
-    progressLabel.TextSize = 10 * scale
-    progressLabel.Font = Enum.Font.GothamBold
-    progressLabel.Parent = progressBg
-    
-    -- ========== 卡片3: 装备 & 加成 ==========
-    local equipCard = createCard(contentInner, "EquipCard", 227, 75 * scale)
-    
-    local equipTitle = Instance.new("TextLabel")
-    equipTitle.Size = UDim2.new(1, -20, 0, 16)
-    equipTitle.Position = UDim2.new(0, 10, 0, 4)
-    equipTitle.BackgroundTransparency = 1
-    equipTitle.Text = "🎒 装备 & 加成"
-    equipTitle.TextColor3 = Theme.TextDim
-    equipTitle.TextSize = 11 * scale
-    equipTitle.Font = Enum.Font.GothamBold
-    equipTitle.TextXAlignment = Enum.TextXAlignment.Left
-    equipTitle.Parent = equipCard
-    
-    local equipItems = {
-        {name = "Pepper", icon = "🌶", text = "None", posY = 24},
-        {name = "Axe", icon = "🪓", text = "T1", posY = 50},
-    }
-    
-    local equipWidgets = {}
-    for _, item in ipairs(equipItems) do
-        local row = Instance.new("Frame")
-        row.Size = UDim2.new(1, -20, 0, 20)
-        row.Position = UDim2.new(0, 10, 0, item.posY)
-        row.BackgroundTransparency = 1
-        row.Parent = equipCard
-        
-        local icon = Instance.new("TextLabel")
-        icon.Size = UDim2.new(0, 16, 1, 0)
-        icon.BackgroundTransparency = 1
-        icon.Text = item.icon
-        icon.TextSize = 10
-        icon.Parent = row
-        
-        local label = Instance.new("TextLabel")
-        label.Name = item.name
-        label.Size = UDim2.new(1, -16, 1, 0)
-        label.Position = UDim2.new(0, 18, 0, 0)
-        label.BackgroundTransparency = 1
-        label.Text = item.text
-        label.TextColor3 = Theme.Text
-        label.TextSize = 10 * scale
-        label.Font = Enum.Font.GothamSemibold
-        label.TextXAlignment = Enum.TextXAlignment.Left
-        label.Parent = row
-        
-        equipWidgets[item.name] = label
-    end
-    
-    -- ========== 卡片4: 功能开关 ==========
-    local toggleCard = createCard(contentInner, "ToggleCard", 308, 68 * scale)
-    
-    local toggleTitle = Instance.new("TextLabel")
-    toggleTitle.Size = UDim2.new(1, -20, 0, 16)
-    toggleTitle.Position = UDim2.new(0, 10, 0, 4)
-    toggleTitle.BackgroundTransparency = 1
-    toggleTitle.Text = "⚙️ 功能开关"
-    toggleTitle.TextColor3 = Theme.TextDim
-    toggleTitle.TextSize = 11 * scale
-    toggleTitle.Font = Enum.Font.GothamBold
-    toggleTitle.TextXAlignment = Enum.TextXAlignment.Left
-    toggleTitle.Parent = toggleCard
-    
-    local toggleItems = {
-        {name = "AutoRebirth", icon = "🔄", text = "自动重生", posX = 0},
-        {name = "AutoEquip", icon = "🌶", text = "自动装备", posX = 0.5},
-        {name = "AutoWorld", icon = "🌍", text = "自动世界", posX = 0, posY = 28},
-        {name = "AntiAFK", icon = "🛡️", text = "防挂机", posX = 0.5, posY = 28},
-    }
-    
-    local toggleButtons = {}
-    for _, item in ipairs(toggleItems) do
-        local btn = Instance.new("TextButton")
-        btn.Name = item.name
-        btn.Size = UDim2.new(0.5, -14, 0, 22 * scale)
-        btn.Position = UDim2.new(item.posX, 8, 0, item.posY or 20)
-        btn.BackgroundColor3 = Theme.Accent
-        btn.BackgroundTransparency = 0.15
-        btn.Text = item.icon .. "  " .. item.text
-        btn.TextColor3 = Theme.Text
-        btn.TextSize = 10 * scale
-        btn.Font = Enum.Font.GothamBold
-        btn.BorderSizePixel = 0
-        btn.Parent = toggleCard
-        addCorner(btn, 6)
-        addStroke(btn, Theme.Accent, 1, 0.6)
-        
-        toggleButtons[item.name] = btn
-    end
-    
-    -- ========== 底部栏 ==========
-    local bottomBar = Instance.new("Frame")
-    bottomBar.Size = UDim2.new(1, 0, 0, 48 * scale)
-    bottomBar.Position = UDim2.new(0, 0, 1, -(48 * scale))
-    bottomBar.BackgroundColor3 = Theme.BgCard
-    bottomBar.BackgroundTransparency = 0.05
-    bottomBar.BorderSizePixel = 0
-    bottomBar.Parent = mainFrame
-    addCorner(bottomBar, 16)
-    
-    -- 底部发光线
-    local bottomLine = Instance.new("Frame")
-    bottomLine.Size = UDim2.new(1, 0, 0, 1)
-    bottomLine.BackgroundColor3 = Theme.Accent
-    bottomLine.BorderSizePixel = 0
-    bottomLine.Parent = bottomBar
-    createGradient(bottomLine, Theme.Accent, Theme.Accent2, false)
-    
-    -- 运行时间标签
-    local footer = Instance.new("TextLabel")
-    footer.Name = "Footer"
-    footer.Size = UDim2.new(1, -20, 0, 20)
-    footer.Position = UDim2.new(0, 10, 0, 4)
-    footer.BackgroundTransparency = 1
-    footer.Text = "⏱ 00:00:00"
-    footer.TextColor3 = Theme.TextDim
-    footer.TextSize = 10 * scale
-    footer.Font = Enum.Font.GothamMedium
-    footer.TextXAlignment = Enum.TextXAlignment.Left
-    footer.Parent = bottomBar
-    
-    -- 总收益标签
-    local totalLabel = Instance.new("TextLabel")
-    totalLabel.Name = "TotalLabel"
-    totalLabel.Size = UDim2.new(1, -20, 0, 16)
-    totalLabel.Position = UDim2.new(0, 10, 0, 24)
-    totalLabel.BackgroundTransparency = 1
-    totalLabel.Text = "总点击: 0 | 重生: 0"
-    totalLabel.TextColor3 = Theme.TextDim
-    totalLabel.TextSize = 9 * scale
-    totalLabel.Font = Enum.Font.Gotham
-    totalLabel.TextXAlignment = Enum.TextXAlignment.Left
-    totalLabel.Parent = bottomBar
-    
-    -- ========== 通知弹窗系统 ==========
+    -- ========== 通知弹窗 ==========
     local notificationFrame = Instance.new("Frame")
     notificationFrame.Name = "Notification"
-    notificationFrame.Size = UDim2.new(0, 200 * scale, 0, 36 * scale)
+    notificationFrame.Size = UDim2.new(0, 200 * scale, 0, 30 * scale)
     notificationFrame.Position = UDim2.new(0.5, -(100 * scale), 0, -40)
     notificationFrame.BackgroundColor3 = Theme.Accent
     notificationFrame.BackgroundTransparency = 0.15
     notificationFrame.BorderSizePixel = 0
     notificationFrame.Visible = false
     notificationFrame.Parent = screenGui
-    addCorner(notificationFrame, 18)
+    addCorner(notificationFrame, 15)
     addStroke(notificationFrame, Theme.Accent, 1.5, 0.3)
     
     local notificationText = Instance.new("TextLabel")
-    notificationText.Name = "NotifText"
     notificationText.Size = UDim2.new(1, 0, 1, 0)
     notificationText.BackgroundTransparency = 1
     notificationText.Text = ""
     notificationText.TextColor3 = Theme.Text
-    notificationText.TextSize = 12 * scale
+    notificationText.TextSize = 11 * scale
     notificationText.Font = Enum.Font.GothamBold
     notificationText.Parent = notificationFrame
     
-    -- 通知函数
     local function showNotification(msg, color)
         notificationText.Text = msg
         notificationText.TextColor3 = color or Theme.Text
         notificationFrame.Visible = true
         notificationFrame.Position = UDim2.new(0.5, -(100 * scale), 0, -40)
-        
-        local slideIn = TweenService:Create(notificationFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            Position = UDim2.new(0.5, -(100 * scale), 0, 10)
+        local t1 = TweenService:Create(notificationFrame, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Position = UDim2.new(0.5, -(100 * scale), 0, 8)
         })
-        slideIn:Play()
-        slideIn.Completed:Wait()
-        
-        wait(2)
-        local slideOut = TweenService:Create(notificationFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
+        t1:Play()
+        t1.Completed:Wait()
+        wait(1.8)
+        local t2 = TweenService:Create(notificationFrame, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
             Position = UDim2.new(0.5, -(100 * scale), 0, -40)
         })
-        slideOut:Play()
-        slideOut.Completed:Wait()
+        t2:Play()
+        t2.Completed:Wait()
         notificationFrame.Visible = false
     end
     
+    -- ========== 收起后的浮动按钮 ==========
+    local reopenBtn = Instance.new("TextButton")
+    reopenBtn.Name = "ReopenBtn"
+    reopenBtn.Size = UDim2.new(0, 36 * scale, 0, 36 * scale)
+    reopenBtn.Position = UDim2.new(1, -(46 * scale), 0, 8)
+    reopenBtn.BackgroundColor3 = Theme.Accent
+    reopenBtn.BackgroundTransparency = 0.15
+    reopenBtn.Text = "⚡"
+    reopenBtn.TextColor3 = Theme.Text
+    reopenBtn.TextSize = 16 * scale
+    reopenBtn.Font = Enum.Font.GothamBold
+    reopenBtn.BorderSizePixel = 0
+    reopenBtn.Visible = false
+    reopenBtn.Parent = screenGui
+    addCorner(reopenBtn, 18)
+    addStroke(reopenBtn, Theme.Accent, 1.5, 0.3)
+    
+    -- ========== 主面板 (横向) ==========
+    local mainFrame = Instance.new("Frame")
+    mainFrame.Name = "MainFrame"
+    mainFrame.Size = UDim2.new(1, -12, 0, panelH)
+    mainFrame.Position = UDim2.new(0, 6, 0, 4)
+    mainFrame.BackgroundColor3 = Theme.Bg
+    mainFrame.BackgroundTransparency = 0.06
+    mainFrame.BorderSizePixel = 0
+    mainFrame.Active = true
+    mainFrame.Draggable = true
+    mainFrame.ClipsDescendants = true
+    mainFrame.Parent = screenGui
+    addCorner(mainFrame, 14)
+    addStroke(mainFrame, Theme.Border, 1, 0.35)
+    
+    -- 顶部渐变装饰条
+    local topGlow = Instance.new("Frame")
+    topGlow.Size = UDim2.new(1, 0, 0, 2.5)
+    topGlow.BackgroundColor3 = Theme.Accent
+    topGlow.BorderSizePixel = 0
+    topGlow.Parent = mainFrame
+    createGradient(topGlow, Theme.Accent, Theme.Accent2, false)
+    
+    -- ========== 左侧标题区 ==========
+    local leftBar = Instance.new("Frame")
+    leftBar.Size = UDim2.new(0, 100 * scale, 1, 0)
+    leftBar.BackgroundColor3 = Theme.BgCard
+    leftBar.BackgroundTransparency = 0.2
+    leftBar.BorderSizePixel = 0
+    leftBar.Parent = mainFrame
+    addCorner(leftBar, 14)
+    
+    -- 标题
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -10, 0, 22)
+    title.Position = UDim2.new(0, 8, 0, 8)
+    title.BackgroundTransparency = 1
+    title.Text = "⚡ TreeGame"
+    title.TextColor3 = Theme.Text
+    title.TextSize = 13 * scale
+    title.Font = Enum.Font.GothamBold
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Parent = leftBar
+    
+    -- 状态指示灯 + 文字
+    local statusDot = Instance.new("Frame")
+    statusDot.Name = "StatusDot"
+    statusDot.Size = UDim2.new(0, 7, 0, 7)
+    statusDot.Position = UDim2.new(0, 10, 0, 34)
+    statusDot.BackgroundColor3 = Theme.Success
+    statusDot.BorderSizePixel = 0
+    statusDot.Parent = leftBar
+    addCorner(statusDot, 4)
+    
+    local statusText = Instance.new("TextLabel")
+    statusText.Name = "StatusText"
+    statusText.Size = UDim2.new(0, 40, 0, 14)
+    statusText.Position = UDim2.new(0, 20, 0, 32)
+    statusText.BackgroundTransparency = 1
+    statusText.Text = "IDLE"
+    statusText.TextColor3 = Theme.TextDim
+    statusText.TextSize = 9 * scale
+    statusText.Font = Enum.Font.GothamBold
+    statusText.TextXAlignment = Enum.TextXAlignment.Left
+    statusText.Parent = leftBar
+    
+    -- 运行时间
+    local footer = Instance.new("TextLabel")
+    footer.Name = "Footer"
+    footer.Size = UDim2.new(1, -10, 0, 14)
+    footer.Position = UDim2.new(0, 8, 0, 50)
+    footer.BackgroundTransparency = 1
+    footer.Text = "⏱ 00:00"
+    footer.TextColor3 = Theme.TextDim
+    footer.TextSize = 9 * scale
+    footer.Font = Enum.Font.GothamMedium
+    footer.TextXAlignment = Enum.TextXAlignment.Left
+    footer.Parent = leftBar
+    
+    -- 总信息
+    local totalLabel = Instance.new("TextLabel")
+    totalLabel.Name = "TotalLabel"
+    totalLabel.Size = UDim2.new(1, -10, 0, 24)
+    totalLabel.Position = UDim2.new(0, 8, 0, 66)
+    totalLabel.BackgroundTransparency = 1
+    totalLabel.Text = "👆 0\n🔄 0"
+    totalLabel.TextColor3 = Theme.TextDim
+    totalLabel.TextSize = 8 * scale
+    totalLabel.Font = Enum.Font.Gotham
+    totalLabel.TextXAlignment = Enum.TextXAlignment.Left
+    totalLabel.TextWrapped = true
+    totalLabel.Parent = leftBar
+    
+    -- ========== 横向滚动数据区 ==========
+    local scrollFrame = Instance.new("ScrollingFrame")
+    scrollFrame.Size = UDim2.new(1, -(110 * scale), 1, -4)
+    scrollFrame.Position = UDim2.new(0, 100 * scale, 0, 2)
+    scrollFrame.BackgroundTransparency = 1
+    scrollFrame.BorderSizePixel = 0
+    scrollFrame.ScrollBarThickness = 2
+    scrollFrame.ScrollBarImageColor3 = Theme.Accent
+    scrollFrame.ScrollingDirection = Enum.ScrollingDirection.X
+    scrollFrame.CanvasSize = UDim2.new(0, 700 * scale, 0, 0)
+    scrollFrame.Parent = mainFrame
+    
+    -- 内容容器
+    local contentInner = Instance.new("Frame")
+    contentInner.Size = UDim2.new(0, 700 * scale, 1, 0)
+    contentInner.BackgroundTransparency = 1
+    contentInner.Parent = scrollFrame
+    
+    -- ========== 数据块构建函数 ==========
+    local blockX = 0
+    
+    local function createBlock(text, icon, valueText, color, width)
+        width = width or 80 * scale
+        local block = Instance.new("Frame")
+        block.Size = UDim2.new(0, width, 1, -10)
+        block.Position = UDim2.new(0, blockX, 0, 5)
+        block.BackgroundColor3 = Theme.BgCard
+        block.BackgroundTransparency = 0.25
+        block.BorderSizePixel = 0
+        block.Parent = contentInner
+        addCorner(block, 10)
+        addStroke(block, Theme.Border, 0.8, 0.6)
+        
+        local label = Instance.new("TextLabel")
+        label.Size = UDim2.new(1, -8, 0, 14)
+        label.Position = UDim2.new(0, 4, 0, 6)
+        label.BackgroundTransparency = 1
+        label.Text = text
+        label.TextColor3 = Theme.TextDim
+        label.TextSize = 9 * scale
+        label.Font = Enum.Font.GothamMedium
+        label.TextXAlignment = Enum.TextXAlignment.Left
+        label.Parent = block
+        
+        local iconLabel = Instance.new("TextLabel")
+        iconLabel.Size = UDim2.new(0, 18, 0, 18)
+        iconLabel.Position = UDim2.new(0, 4, 0, 24)
+        iconLabel.BackgroundTransparency = 1
+        iconLabel.Text = icon
+        iconLabel.TextSize = 12
+        iconLabel.Parent = block
+        
+        local value = Instance.new("TextLabel")
+        value.Name = "Value"
+        value.Size = UDim2.new(1, -26, 0, 20)
+        value.Position = UDim2.new(0, 22, 0, 24)
+        value.BackgroundTransparency = 1
+        value.Text = valueText
+        value.TextColor3 = color or Theme.Text
+        value.TextSize = 11 * scale
+        value.Font = Enum.Font.GothamBold
+        value.TextXAlignment = Enum.TextXAlignment.Left
+        value.Parent = block
+        
+        blockX = blockX + width + 6 * scale
+        return block, value
+    end
+    
+    -- 创建各数据块
+    local _, levelVal = createBlock("等级", "⭐", "Lv.0/20", Theme.Gold, 72 * scale)
+    local _, heatVal = createBlock("热量", "🔥", "0", Theme.Accent3, 78 * scale)
+    local _, rebirthVal = createBlock("重生", "🔄", "0 (x1.0)", Theme.Accent2, 80 * scale)
+    local _, cpsVal = createBlock("CPS", "⚡", "0/s", Theme.Accent, 62 * scale)
+    local _, worldVal = createBlock("世界", "🌍", "W1", Theme.Gold, 58 * scale)
+    local _, clicksVal = createBlock("点击", "👆", "0", Theme.Text, 74 * scale)
+    local _, pepperVal = createBlock("辣椒", "🌶", "None", Theme.Accent3, 80 * scale)
+    local _, axeVal = createBlock("斧头", "🪓", "T1", Theme.Text, 62 * scale)
+    
+    -- 进度条块
+    local progBlock = Instance.new("Frame")
+    progBlock.Size = UDim2.new(0, 120 * scale, 1, -10)
+    progBlock.Position = UDim2.new(0, blockX, 0, 5)
+    progBlock.BackgroundColor3 = Theme.BgCard
+    progBlock.BackgroundTransparency = 0.25
+    progBlock.BorderSizePixel = 0
+    progBlock.Parent = contentInner
+    addCorner(progBlock, 10)
+    addStroke(progBlock, Theme.Border, 0.8, 0.6)
+    
+    local progLabel = Instance.new("TextLabel")
+    progLabel.Size = UDim2.new(1, -8, 0, 14)
+    progLabel.Position = UDim2.new(0, 6, 0, 6)
+    progLabel.BackgroundTransparency = 1
+    progLabel.Text = "📈 经验"
+    progLabel.TextColor3 = Theme.TextDim
+    progLabel.TextSize = 9 * scale
+    progLabel.Font = Enum.Font.GothamMedium
+    progLabel.TextXAlignment = Enum.TextXAlignment.Left
+    progLabel.Parent = progBlock
+    
+    local progressBg = Instance.new("Frame")
+    progressBg.Size = UDim2.new(1, -16, 0, 14 * scale)
+    progressBg.Position = UDim2.new(0, 8, 0, 36)
+    progressBg.BackgroundColor3 = Theme.Bg
+    progressBg.BackgroundTransparency = 0.15
+    progressBg.BorderSizePixel = 0
+    progressBg.Parent = progBlock
+    addCorner(progressBg, 7)
+    
+    local progressBar = Instance.new("Frame")
+    progressBar.Name = "ProgressBar"
+    progressBar.Size = UDim2.new(0, 0, 1, 0)
+    progressBar.BackgroundColor3 = Theme.Accent
+    progressBar.BorderSizePixel = 0
+    progressBar.Parent = progressBg
+    addCorner(progressBar, 7)
+    createGradient(progressBar, Theme.Accent, Theme.Accent2, false)
+    
+    local progressLabel = Instance.new("TextLabel")
+    progressLabel.Name = "ProgressLabel"
+    progressLabel.Size = UDim2.new(1, 0, 1, 0)
+    progressLabel.BackgroundTransparency = 1
+    progressLabel.Text = "0/150"
+    progressLabel.TextColor3 = Theme.Text
+    progressLabel.TextSize = 9 * scale
+    progressLabel.Font = Enum.Font.GothamBold
+    progressLabel.Parent = progressBg
+    
+    -- 进度百分比
+    local progPercent = Instance.new("TextLabel")
+    progPercent.Size = UDim2.new(1, -8, 0, 14)
+    progPercent.Position = UDim2.new(0, 6, 0, 55)
+    progPercent.BackgroundTransparency = 1
+    progPercent.Text = "0%"
+    progPercent.TextColor3 = Theme.Accent
+    progPercent.TextSize = 9 * scale
+    progPercent.Font = Enum.Font.GothamBold
+    progPercent.TextXAlignment = Enum.TextXAlignment.Left
+    progPercent.Parent = progBlock
+    
+    blockX = blockX + 126 * scale
+    
+    -- 功能开关块
+    local toggleItems = {
+        {name = "AutoRebirth", icon = "🔄", text = "重生"},
+        {name = "AutoEquip", icon = "🌶", text = "装备"},
+        {name = "AutoWorld", icon = "🌍", text = "世界"},
+        {name = "AntiAFK", icon = "🛡️", text = "AFK"},
+    }
+    
+    local toggleButtons = {}
+    for i, item in ipairs(toggleItems) do
+        local btn = Instance.new("TextButton")
+        btn.Name = item.name
+        btn.Size = UDim2.new(0, 44 * scale, 1, -10)
+        btn.Position = UDim2.new(0, blockX, 0, 5)
+        btn.BackgroundColor3 = Theme.Accent
+        btn.BackgroundTransparency = 0.15
+        btn.Text = item.icon .. "\n" .. item.text
+        btn.TextColor3 = Theme.Text
+        btn.TextSize = 9 * scale
+        btn.Font = Enum.Font.GothamBold
+        btn.BorderSizePixel = 0
+        btn.TextWrapped = true
+        btn.Parent = contentInner
+        addCorner(btn, 8)
+        addStroke(btn, Theme.Accent, 1, 0.5)
+        toggleButtons[item.name] = btn
+        blockX = blockX + 50 * scale
+    end
+    
+    -- 更新 CanvasSize
+    scrollFrame.CanvasSize = UDim2.new(0, blockX + 10, 0, 0)
+    
+    -- ========== 关闭按钮 ==========
+    local closeBtn = Instance.new("TextButton")
+    closeBtn.Name = "CloseBtn"
+    closeBtn.Size = UDim2.new(0, 28 * scale, 0, 28 * scale)
+    closeBtn.Position = UDim2.new(1, -(34 * scale), 0, 4)
+    closeBtn.BackgroundColor3 = Theme.Danger
+    closeBtn.BackgroundTransparency = 0.2
+    closeBtn.Text = "✕"
+    closeBtn.TextColor3 = Theme.Text
+    closeBtn.TextSize = 14 * scale
+    closeBtn.Font = Enum.Font.GothamBold
+    closeBtn.BorderSizePixel = 0
+    closeBtn.Parent = mainFrame
+    addCorner(closeBtn, 14)
+    addStroke(closeBtn, Theme.Danger, 1, 0.5)
+    
+    -- 关闭按钮逻辑
+    closeBtn.MouseButton1Click:Connect(function()
+        local t = TweenService:Create(mainFrame, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
+            Position = UDim2.new(0, 6, 0, -(panelH + 10)),
+            BackgroundTransparency = 1,
+        })
+        t:Play()
+        t.Completed:Wait()
+        mainFrame.Visible = false
+        reopenBtn.Visible = true
+        
+        -- 重开按钮入场动画
+        reopenBtn.Position = UDim2.new(1, 40, 0, 8)
+        local tr = TweenService:Create(reopenBtn, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Position = UDim2.new(1, -(46 * scale), 0, 8),
+        })
+        tr:Play()
+    end)
+    
+    -- 重开按钮逻辑
+    reopenBtn.MouseButton1Click:Connect(function()
+        mainFrame.Visible = true
+        mainFrame.BackgroundTransparency = 1
+        mainFrame.Position = UDim2.new(0, 6, 0, -(panelH + 10))
+        local t = TweenService:Create(mainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Position = UDim2.new(0, 6, 0, 4),
+            BackgroundTransparency = 0.06,
+        })
+        t:Play()
+        t.Completed:Wait()
+        reopenBtn.Visible = false
+    end)
+    
     -- ========== 入口动画 ==========
-    mainFrame.Position = UDim2.new(1, 0, 0.5, -(H / 2))
-    local entranceTween = TweenService:Create(mainFrame, TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-        Position = UDim2.new(1, -(W + 10), 0.5, -(H / 2))
+    mainFrame.BackgroundTransparency = 1
+    mainFrame.Position = UDim2.new(0, 6, 0, -(panelH + 10))
+    local entranceTween = TweenService:Create(mainFrame, TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+        Position = UDim2.new(0, 6, 0, 4),
+        BackgroundTransparency = 0.06,
     })
     entranceTween:Play()
     
-    -- 返回 GUI 引用
+    -- 返回
     return {
         ScreenGui = screenGui,
         MainFrame = mainFrame,
         StatusDot = statusDot,
         StatusText = statusText,
-        StatWidgets = statWidgets,
+        LevelVal = levelVal,
+        HeatVal = heatVal,
+        RebirthVal = rebirthVal,
+        CpsVal = cpsVal,
+        WorldVal = worldVal,
+        ClicksVal = clicksVal,
+        PepperVal = pepperVal,
+        AxeVal = axeVal,
         ProgressBar = progressBar,
         ProgressLabel = progressLabel,
-        EquipWidgets = equipWidgets,
+        ProgPercent = progPercent,
         ToggleButtons = toggleButtons,
         Footer = footer,
         TotalLabel = totalLabel,
         ShowNotification = showNotification,
-        ToggleConfig = toggleItems,
+        ReopenBtn = reopenBtn,
+        CloseBtn = closeBtn,
     }
 end
 
 -- ==================== GUI 更新 ====================
 local function updateGUI(gui)
-    local sw = gui.StatWidgets
+    gui.LevelVal.Text = string.format("Lv.%d/%d", GameState.Level, GameState.MaxLevel)
+    gui.HeatVal.Text = formatNumber(GameState.Heat)
+    gui.RebirthVal.Text = string.format("%d (x%.1f)", GameState.Rebirths, GameState.RebirthMultiplier)
+    gui.CpsVal.Text = string.format("%d/s", GameState.ClicksPerSecond)
+    gui.WorldVal.Text = string.format("W%d", GameState.CurrentWorld)
+    gui.ClicksVal.Text = formatNumber(GameState.TotalClicks)
+    gui.PepperVal.Text = GameState.EquippedPepper or "None"
+    gui.AxeVal.Text = string.format("T%d (+%d)", GameState.AxeTier, GameState.AxeBonus or 0)
     
-    -- 核心数据更新
-    sw["Level"].Text = string.format("Lv. %d / %d", GameState.Level, GameState.MaxLevel)
-    sw["Heat"].Text = formatNumber(GameState.Heat)
-    sw["Rebirths"].Text = string.format("%d (x%.1f)", GameState.Rebirths, GameState.RebirthMultiplier)
-    sw["CPS"].Text = string.format("%d/s", GameState.ClicksPerSecond)
-    sw["World"].Text = string.format("World %d", GameState.CurrentWorld)
-    sw["Clicks"].Text = formatNumber(GameState.TotalClicks)
-    
-    -- 装备更新
-    gui.EquipWidgets["Pepper"].Text = GameState.EquippedPepper or "None"
-    gui.EquipWidgets["Axe"].Text = string.format("T%d (+%d)", GameState.AxeTier, GameState.AxeBonus or 0)
-    
-    -- 进度条 (带动画平滑过渡)
     local progress = 0
     if GameState.XpToNext and GameState.XpToNext > 0 then
         progress = math.clamp(GameState.Xp / GameState.XpToNext, 0, 1)
     end
-    local targetSize = UDim2.new(progress, 0, 1, 0)
     pcall(function()
-        TweenService:Create(gui.ProgressBar, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-            Size = targetSize
+        TweenService:Create(gui.ProgressBar, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            Size = UDim2.new(progress, 0, 1, 0)
         }):Play()
     end)
-    gui.ProgressLabel.Text = string.format("%d / %d  (%.1f%%)", GameState.Xp or 0, GameState.XpToNext or 150, progress * 100)
+    gui.ProgressLabel.Text = string.format("%d/%d", GameState.Xp or 0, GameState.XpToNext or 150)
+    gui.ProgPercent.Text = string.format("%.1f%%", progress * 100)
     
-    -- 运行时间
     local elapsed = os.clock() - GameState.StartTime
     gui.Footer.Text = string.format("⏱ %s", formatTime(elapsed))
-    gui.TotalLabel.Text = string.format("总点击: %s | 重生: %d", formatNumber(GameState.TotalClicks), GameState.TotalRebirths)
+    gui.TotalLabel.Text = string.format("👆 %s\n🔄 %d", formatNumber(GameState.TotalClicks), GameState.TotalRebirths)
     
-    -- 运行状态
     if GameState.IsRunning then
         gui.StatusDot.BackgroundColor3 = Theme.Success
         gui.StatusText.Text = "ON"
@@ -1012,30 +925,38 @@ local function init()
     
     local isRunning = false
     
-    -- 主开关：双击标题栏切换
+    -- 主开关：双击浮动按钮切换 (收起后) / 双击面板左侧标题区切换
     local lastTap = 0
+    local function handleTap()
+        local now = os.clock()
+        if now - lastTap < 0.35 then
+            isRunning = not isRunning
+            if isRunning then
+                GameState.IsRunning = true
+                GameState.StartTime = os.clock()
+                GameState.TotalClicks = 0
+                GameState.TotalRebirths = 0
+                gui.ShowNotification("✅ 脚本已启动！", Theme.Success)
+                task.spawn(function()
+                    mainLoop(gui)
+                end)
+            else
+                GameState.IsRunning = false
+                gui.ShowNotification("⏸ 脚本已暂停", Theme.Accent3)
+            end
+        end
+        lastTap = now
+    end
+    
     gui.MainFrame.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-            local now = os.clock()
-            if now - lastTap < 0.35 then
-                -- 双击：切换运行状态
-                isRunning = not isRunning
-                if isRunning then
-                    GameState.IsRunning = true
-                    GameState.StartTime = os.clock()
-                    GameState.TotalClicks = 0
-                    GameState.TotalRebirths = 0
-                    gui.ShowNotification("✅ 脚本已启动！", Theme.Success)
-                    task.spawn(function()
-                        mainLoop(gui)
-                    end)
-                else
-                    GameState.IsRunning = false
-                    gui.ShowNotification("⏸ 脚本已暂停", Theme.Accent3)
-                end
-            end
-            lastTap = now
+            handleTap()
         end
+    end)
+    
+    gui.ReopenBtn.MouseButton1Click:Connect(function()
+        -- 重开按钮也可以双击启动
+        handleTap()
     end)
     
     -- 功能开关按钮绑定
@@ -1111,7 +1032,7 @@ if CONFIG.MobileMode then
 end
 
 print("========================================")
-print(" TreeGame AutoFarm v3.0 - Mobile Ready")
+print(" TreeGame AutoFarm v4.0 - Horizontal Mobile")
 print(" RemoteSpy Log Analysis Script")
 print(" Remotes: ClickHeat, VfxBurst, StateSync")
 print("========================================")
@@ -1122,13 +1043,14 @@ print("  ✅ 自动装备最佳辣椒")
 print("  ✅ 自动切换世界")
 print("  ✅ 自动领取每日奖励")
 print("  ✅ 防AFK踢出")
-print("  ✅ 炫酷手机端GUI面板")
-print("  ✅ 渐变/粒子/动画效果")
-print("  ✅ 通知弹窗系统")
+print("  ✅ 横向手机端GUI面板")
+print("  ✅ 可关闭 ✕ / 浮动按钮恢复")
+print("  ✅ 左右滑动浏览数据")
+print("  ✅ 渐变/动画/通知弹窗")
 print("  ✅ 实时状态 & 进度条")
-print("  ✅ CPS/收益统计")
 print("  ✅ 功能开关独立控制")
 print("========================================")
 print(" 操作: 双击面板 启动/停止")
+print(" 关闭: 点 ✕ 收起 | 点 ⚡ 恢复")
 print(" 手机端: 等待3秒自动启动")
 print("========================================")

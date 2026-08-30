@@ -16,17 +16,21 @@ Velvet:SetIcons(Icons)
 -- ==================== 核心引用 ====================
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local VirtualInputManager = game:GetService("VirtualInputManager")
 
 local LocalPlayer = Players.LocalPlayer
-local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
--- 从 RemoteSpy 日志中解析的 Remote 路径
+-- 从 RemoteSpy 日志中解析的 Remote 路径 (带容错)
+local function getRemoteSafe(path)
+    local success, result = pcall(function()
+        return ReplicatedStorage:WaitForChild("TreeGame"):WaitForChild("Remotes"):WaitForChild(path)
+    end)
+    return success and result or nil
+end
+
 local Remotes = {
-    ClickHeat = ReplicatedStorage:WaitForChild("TreeGame"):WaitForChild("Remotes"):WaitForChild("ClickHeat"),
-    VfxBurst = ReplicatedStorage:WaitForChild("TreeGame"):WaitForChild("Remotes"):WaitForChild("VfxBurst"),
-    StateSync = ReplicatedStorage:WaitForChild("TreeGame"):WaitForChild("Remotes"):WaitForChild("StateSync"),
+    ClickHeat = getRemoteSafe("ClickHeat"),
+    VfxBurst = getRemoteSafe("VfxBurst"),
+    StateSync = getRemoteSafe("StateSync"),
 }
 
 -- ==================== 状态管理 ====================
@@ -242,7 +246,12 @@ local function autoClaimEventGift()
         eventRemote = eventRemote:FindFirstChild("Remotes")
         if eventRemote then
             local claimRemote = eventRemote:FindFirstChild("ClaimEventGift") or eventRemote:FindFirstChild("EventGift")
-            if claimRemote then pcall(function() claimRemote:FireServer() end) end
+            if claimRemote then
+                local ok, err = pcall(function() claimRemote:FireServer() end)
+                if ok then
+                    GameState.EventGiftClaimedForEventId = "claimed"
+                end
+            end
         end
     end
 end
@@ -251,13 +260,18 @@ local function antiAFK()
     if not CONFIG.AntiAFK then return end
     task.spawn(function()
         while GameState.IsRunning and CONFIG.AntiAFK do
+            -- 移动端防AFK：通过更新角色状态防止被踢
             pcall(function()
-                local mouse = LocalPlayer:GetMouse()
-                if mouse then
-                    -- 微小移动防AFK
+                local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid")
+                if humanoid then
+                    humanoid.AutoRotate = (humanoid.AutoRotate ~= true)
+                end
+                -- 备用：发送空点击保持活跃
+                if Remotes.ClickHeat then
+                    Remotes.ClickHeat:FireServer()
                 end
             end)
-            task.wait(math.random(30, 60))
+            task.wait(math.random(25, 55))
         end
     end)
 end
@@ -268,7 +282,6 @@ local function mainLoop()
     GameState.StartTime = os.clock()
 
     local clickCount = 0
-    local lastGuiUpdate = 0
     local lastDailyClaim = os.clock()
 
     autoClaimDaily()
@@ -290,10 +303,10 @@ local function mainLoop()
 
         -- 每 100 次点击检查状态
         if clickCount % 100 == 0 then
-            local cps = 0
             local elapsed = now - GameState.StartTime
-            if elapsed > 0 then cps = math.floor(GameState.TotalClicks / elapsed) end
-            GameState.ClicksPerSecond = cps
+            if elapsed > 0 then
+                GameState.ClicksPerSecond = math.floor(GameState.TotalClicks / elapsed)
+            end
 
             if GameState.Level >= GameState.MaxLevel then
                 autoRebirth()
@@ -308,11 +321,6 @@ local function mainLoop()
         -- 每 500 次检查世界切换
         if clickCount % 500 == 0 then
             autoSwitchWorld()
-        end
-
-        -- 每 300 次更新 UI
-        if clickCount % 300 == 0 then
-            lastGuiUpdate = now
         end
 
         -- 每 30 秒领取每日奖励
@@ -480,16 +488,15 @@ InfoSection:AddParagraph({
         "5. 按 RightShift 隐藏/显示面板",
 })
 
--- ==================== 定时更新 UI ====================
+-- ==================== 定时更新 CPS ====================
 task.spawn(function()
     while true do
         task.wait(1)
-        if not GameState.IsRunning then
-            -- 更新闲置状态数据
+        if GameState.IsRunning and GameState.StartTime > 0 then
             local elapsed = os.clock() - GameState.StartTime
-            local cps = 0
-            if elapsed > 0 then cps = math.floor(GameState.TotalClicks / elapsed) end
-            GameState.ClicksPerSecond = cps
+            if elapsed > 0 then
+                GameState.ClicksPerSecond = math.floor(GameState.TotalClicks / elapsed)
+            end
         end
     end
 end)

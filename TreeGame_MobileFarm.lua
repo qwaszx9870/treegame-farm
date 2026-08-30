@@ -81,9 +81,7 @@ local GameState = {
 -- 配置
 local CONFIG = {
     ClickSpeed = 3,        -- 点击速度倍率 (1-10)
-    RebirthDelay = 2,      -- 重生后等待时间(秒)
     AutoRebirth = true,
-    AutoWorld = true,
     AntiAFK = true,
 }
 
@@ -133,9 +131,9 @@ end
 
 -- ==================== 核心功能 ====================
 -- 已验证的 Remote (来自 RemoteSpy 抓包):
---   ClickHeat      → FireServer()              无参数
---   RebirthRequest → FireServer()              无参数
---   WorldTeleport  → FireServer(worldNumber)   参数: 世界编号(1-4)
+--   ClickHeat       → FireServer()          无参数
+--   RebirthRequest  → FireServer()          无参数 (手动触发)
+--   SetAutoRebirth  → FireServer(true)      参数: true/false (游戏内置自动重生)
 
 local function fireClick()
     if not Remotes.ClickHeat then return end
@@ -145,35 +143,22 @@ local function fireClick()
     GameState.TotalClicks = GameState.TotalClicks + 1
 end
 
-local function autoRebirth()
-    if not CONFIG.AutoRebirth then return end
-    if GameState.Level >= GameState.MaxLevel then
-        local rebirth = getRemoteSafe("RebirthRequest")
-        if rebirth then
-            pcall(function() rebirth:FireServer() end)
-            GameState.TotalRebirths = GameState.TotalRebirths + 1
-            Velvet:Notify({ Title = "自动重生", Content = "已触发重生！", Duration = 2, Type = "success" })
-        end
-        task.wait(CONFIG.RebirthDelay)
+-- 开启游戏内置自动重生 (比手动循环检测更高效)
+local function enableAutoRebirth()
+    local autoRb = getRemoteSafe("SetAutoRebirth")
+    if autoRb then
+        pcall(function() autoRb:FireServer(true) end)
+        Velvet:Notify({ Title = "自动重生", Content = "已启用游戏内置自动重生！", Duration = 2, Type = "success" })
     end
 end
 
-local function autoSwitchWorld()
-    if not CONFIG.AutoWorld then return end
-    local targetWorld = GameState.CurrentWorld
-    if GameState.World4Unlocked and GameState.CurrentWorld < 4 then
-        targetWorld = 4
-    elseif GameState.World3Unlocked and GameState.CurrentWorld < 3 then
-        targetWorld = 3
-    elseif GameState.World2Unlocked and GameState.CurrentWorld < 2 then
-        targetWorld = 2
-    end
-    if targetWorld ~= GameState.CurrentWorld then
-        local worldRemote = getRemoteSafe("WorldTeleport")
-        if worldRemote then
-            pcall(function() worldRemote:FireServer(targetWorld) end)
-            Velvet:Notify({ Title = "自动切换世界", Content = "已切换至 World " .. targetWorld, Duration = 2, Type = "info" })
-        end
+-- 手动触发重生 (RebirthRequest)
+local function manualRebirth()
+    local rebirth = getRemoteSafe("RebirthRequest")
+    if rebirth then
+        pcall(function() rebirth:FireServer() end)
+        GameState.TotalRebirths = GameState.TotalRebirths + 1
+        Velvet:Notify({ Title = "手动重生", Content = "已触发重生！", Duration = 2, Type = "success" })
     end
 end
 
@@ -201,8 +186,9 @@ local function mainLoop()
     GameState.StartTime = os.clock()
 
     local clickCount = 0
-    local lastWorldCheck = os.clock()
 
+    -- 开启游戏内置自动重生 (只需发送一次)
+    enableAutoRebirth()
     antiAFK()
 
     Velvet:Notify({ Title = "启动", Content = "脚本已启动！疯狂连点中...", Duration = 3, Type = "success" })
@@ -218,30 +204,15 @@ local function mainLoop()
 
         clickCount = clickCount + burstSize
 
-        -- 每 100 次点击检查状态
+        -- 每 100 次点击更新 CPS
         if clickCount % 100 == 0 then
             local elapsed = now - GameState.StartTime
             if elapsed > 0 then
                 GameState.ClicksPerSecond = math.floor(GameState.TotalClicks / elapsed)
             end
-
-            if GameState.Level >= GameState.MaxLevel then
-                autoRebirth()
-            end
         end
 
-        -- 每 5 秒检查世界切换
-        if now - lastWorldCheck > 5 then
-            autoSwitchWorld()
-            lastWorldCheck = now
-        end
-
-        -- 延迟控制
-        if GameState.Level >= GameState.MaxLevel then
-            task.wait(0.01)
-        else
-            task.wait(0.0001)
-        end
+        task.wait(0.0001)
     end
 end
 
@@ -315,15 +286,14 @@ local FeatureTab = Window:AddTab("功能", "sliders")
 local FeatureSection = FeatureTab:AddSection("自动化功能")
 
 FeatureSection:AddToggle("AutoRebirth", {
-    Text = "自动重生 (RebirthRequest)",
+    Text = "游戏内置自动重生 (SetAutoRebirth)",
     Default = true,
-    Callback = function(v) CONFIG.AutoRebirth = v end,
-})
-
-FeatureSection:AddToggle("AutoWorld", {
-    Text = "自动切换世界 (WorldTeleport)",
-    Default = true,
-    Callback = function(v) CONFIG.AutoWorld = v end,
+    Callback = function(v)
+        CONFIG.AutoRebirth = v
+        if v and GameState.IsRunning then
+            enableAutoRebirth()
+        end
+    end,
 })
 
 FeatureSection:AddToggle("AntiAFK", {
@@ -335,20 +305,9 @@ FeatureSection:AddToggle("AntiAFK", {
 FeatureSection:AddDivider()
 
 FeatureSection:AddButton({
-    Text = "手动重生",
+    Text = "手动重生 (RebirthRequest)",
     Callback = function()
-        local rebirth = getRemoteSafe("RebirthRequest")
-        if rebirth then
-            pcall(function() rebirth:FireServer() end)
-            Velvet:Notify({ Title = "手动重生", Content = "已触发重生！", Duration = 2, Type = "success" })
-        end
-    end,
-})
-
-FeatureSection:AddButton({
-    Text = "手动切换世界",
-    Callback = function()
-        autoSwitchWorld()
+        manualRebirth()
     end,
 })
 
@@ -358,15 +317,14 @@ local InfoTab = Window:AddTab("信息", "info")
 local InfoSection = InfoTab:AddSection("关于脚本")
 
 InfoSection:AddParagraph({
-    Title = "TreeGame AutoFarm v5.1",
-    Content = "基于 RemoteSpy 抓包分析制作的 TreeGame 全自动脚本。\n\n" ..
+    Title = "TreeGame AutoFarm v5.2",
+    Content = "基于 RemoteSpy 抓包分析制作。\n\n" ..
         "已验证 Remote (来自日志):\n" ..
         "  • ClickHeat → FireServer() 无参数\n" ..
         "  • RebirthRequest → FireServer() 无参数\n" ..
-        "  • WorldTeleport → FireServer(world) 参数:世界编号\n\n" ..
-        "状态同步:\n" ..
-        "  • StateSync (Incoming) → 完整游戏状态\n" ..
-        "  • VfxBurst (Incoming) → 特效触发\n\n" ..
+        "  • SetAutoRebirth → FireServer(true) 参数:布尔\n\n" ..
+        "  SetAutoRebirth 开启后游戏引擎自动重生，\n" ..
+        "  比脚本循环检测更高效、更稳定。\n\n" ..
         "UI: Velvet Library\n" ..
         "按 RightShift 打开/关闭界面",
 })
@@ -404,19 +362,19 @@ Velvet:Notify({
 })
 
 print("========================================")
-print(" TreeGame AutoFarm v5.1 - Velvet UI")
-print(" RemoteSpy 验证版 (仅已验证 Remote)")
-print(" Outgoing: ClickHeat, RebirthRequest, WorldTeleport")
-print(" Incoming: StateSync, VfxBurst, WorldTeleportFx")
+print(" TreeGame AutoFarm v5.2 - Velvet UI")
+print(" RemoteSpy 验证版 (SetAutoRebirth)")
+print(" Outgoing: ClickHeat, RebirthRequest, SetAutoRebirth")
+print(" Incoming: StateSync, VfxBurst")
 print("========================================")
 print(" 功能列表:")
 print("  ✅ 自动点击 (ClickHeat)")
-print("  ✅ 自动重生 (RebirthRequest)")
-print("  ✅ 自动切换世界 (WorldTeleport)")
+print("  ✅ 游戏内置自动重生 (SetAutoRebirth)")
+print("  ✅ 手动重生 (RebirthRequest)")
 print("  ✅ 防AFK踢出")
 print("  ✅ 点击速度滑块 (1x-10x)")
 print("  ✅ Velvet UI 精美界面")
 print("========================================")
-print(" 注意: 装备/领奖 Remote 未在日志中出现")
-print("       如需这些功能请抓对应操作的数据")
+print(" SetAutoRebirth(true) 开启游戏原生重生")
+print(" 由游戏引擎自动处理，无延迟，无限循环")
 print("========================================")
